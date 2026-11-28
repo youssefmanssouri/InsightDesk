@@ -4,6 +4,7 @@ Exposes deterministic analytics API endpoints and grounded AI analyst capabiliti
 """
 
 import io
+import logging
 import os
 import uuid
 from typing import Dict, Optional
@@ -11,6 +12,8 @@ from fastapi import FastAPI, UploadFile, File, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 from core.config import (
     SAMPLE_CSV_PATH,
@@ -219,17 +222,19 @@ def get_ai_status():
 def load_sample_dataset():
     """Load the bundled benchmark B2B sales dataset and return complete analysis."""
     if not SAMPLE_CSV_PATH.exists():
+        logger.error("Benchmark sample CSV missing at %s", SAMPLE_CSV_PATH)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Benchmark sample CSV not found at {SAMPLE_CSV_PATH}. Ensure data generator has run.",
+            detail="Benchmark sample dataset is unavailable.",
         )
 
     try:
         df = pd.read_csv(SAMPLE_CSV_PATH)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Failed to read benchmark sample dataset")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to read benchmark sample dataset: {str(exc)}",
+            detail="Failed to load benchmark sample dataset.",
         )
 
     return _process_dataframe(df, filename="b2b_sales_sample.csv")
@@ -275,9 +280,10 @@ async def upload_csv(file: UploadFile = File(...)):
     try:
         df = pd.read_csv(io.BytesIO(content))
     except Exception as exc:
+        logger.warning("Malformed CSV upload rejected (%s): %s", filename, exc)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Malformed CSV content. Parsing error: {str(exc)}",
+            detail="Malformed CSV content. Please verify delimiter, encoding, and column formatting.",
         )
 
     # 4. Row count validation
