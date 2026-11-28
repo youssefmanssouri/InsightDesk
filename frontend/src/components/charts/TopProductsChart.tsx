@@ -14,6 +14,49 @@ interface TopProductsChartProps {
   products: TopProduct[];
 }
 
+const ProductTooltip = ({ active, payload }: any) => {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0].payload;
+
+  return (
+    <div
+      style={{
+        backgroundColor: '#ffffff',
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--radius-sm)',
+        padding: '8px 12px',
+        boxShadow: 'var(--shadow-dropdown)',
+        fontSize: '0.8rem',
+      }}
+    >
+      <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>
+        {item.name}
+      </div>
+      <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+        Category: {item.category}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+        <span style={{ color: 'var(--text-muted)' }}>Revenue:</span>
+        <span style={{ fontWeight: 600, color: '#0f172a' }} className="tabular-nums">
+          ${item.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+        <span style={{ color: 'var(--text-muted)' }}>Revenue Share:</span>
+        <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }} className="tabular-nums">
+          {item.share.toFixed(1)}% of total
+        </span>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+        <span style={{ color: 'var(--text-muted)' }}>Units Sold:</span>
+        <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }} className="tabular-nums">
+          {item.units.toLocaleString()}
+        </span>
+      </div>
+    </div>
+  );
+};
+
 export const TopProductsChart: React.FC<TopProductsChartProps> = ({ products }) => {
   if (!products || products.length === 0) {
     return (
@@ -42,49 +85,6 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ products }) 
     if (val >= 1000000) return `$${(val / 1000000).toFixed(1)}M`;
     if (val >= 1000) return `$${(val / 1000).toFixed(0)}k`;
     return `$${val}`;
-  };
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (!active || !payload || !payload.length) return null;
-    const item = payload[0].payload;
-
-    return (
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '8px 12px',
-          boxShadow: 'var(--shadow-dropdown)',
-          fontSize: '0.8rem',
-        }}
-      >
-        <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>
-          {item.name}
-        </div>
-        <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', marginBottom: 6 }}>
-          Category: {item.category}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ color: 'var(--text-muted)' }}>Revenue:</span>
-          <span style={{ fontWeight: 600, color: '#0f172a' }} className="tabular-nums">
-            ${item.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ color: 'var(--text-muted)' }}>Revenue Share:</span>
-          <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }} className="tabular-nums">
-            {item.share.toFixed(1)}% of total
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ color: 'var(--text-muted)' }}>Units Sold:</span>
-          <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }} className="tabular-nums">
-            {item.units.toLocaleString()}
-          </span>
-        </div>
-      </div>
-    );
   };
 
   return (
@@ -120,7 +120,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ products }) 
               width={140}
               tick={{ fontSize: 11, fill: '#334155' }}
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<ProductTooltip />} />
             <Bar
               dataKey="revenue"
               fill="#1e293b"

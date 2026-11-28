@@ -106,7 +106,7 @@ export const App: React.FC = () => {
             <AutomatedFindings insights={data.automated_insights} />
 
             {/* 7. Grounded AI Analyst Panel */}
-            <AiAnalystPanel datasetId={data.dataset_id} />
+            <AiAnalystPanel key={data.dataset_id} datasetId={data.dataset_id} />
 
             {/* 8. Data Quality & Raw Preview */}
             <DataQualitySection
