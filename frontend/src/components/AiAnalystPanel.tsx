@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Send, Loader2, CheckCircle2, AlertCircle, HelpCircle, ArrowRight, Lightbulb } from 'lucide-react';
 import { askAnalyticalQuestion, ApiError } from '../services/api';
 import type { AskQuestionResponse } from '../types/analytics';
@@ -20,13 +20,6 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({ datasetId }) => 
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState<AskQuestionResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Clean state reset whenever active dataset changes
-  useEffect(() => {
-    setResponse(null);
-    setQuestion('');
-    setErrorMessage(null);
-  }, [datasetId]);
 
   const handleSubmit = async (qToAsk?: string) => {
     const activeQuestion = (qToAsk || question).trim();

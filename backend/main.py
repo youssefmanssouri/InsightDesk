@@ -4,10 +4,12 @@ Exposes deterministic analytics API endpoints and grounded AI analyst capabiliti
 """
 
 import io
+import os
 import uuid
 from typing import Dict, Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+import numpy as np
 import pandas as pd
 
 from core.config import (
@@ -38,13 +40,20 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# CORS configuration for client integration
+# CORS configuration for client integration (defaults to local Vite dev origins)
+_default_cors_origins = "http://localhost:5173,http://127.0.0.1:5173"
+_allowed_origins = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ORIGINS", _default_cors_origins).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 # Active session and dataset cache (bounded in-memory)
@@ -158,7 +167,7 @@ def _process_dataframe(df: pd.DataFrame, filename: str) -> AnalysisResponse:
     )
 
     # Preview rows (first 50 records)
-    preview_df = df.head(50).copy()
+    preview_df = df.head(50).replace([np.inf, -np.inf], None).copy()
     preview_rows = preview_df.fillna("").to_dict(orient="records")
 
     response = AnalysisResponse(
@@ -238,19 +247,29 @@ async def upload_csv(file: UploadFile = File(...)):
             detail=f"Unsupported file format '{filename}'. InsightDesk accepts standard CSV files only.",
         )
 
-    # 2. File size and content reading
-    content = await file.read()
-    if len(content) == 0:
+    # 2. Bounded streaming read so oversized uploads fail fast without buffering unboundedly
+    chunks: list[bytes] = []
+    total_bytes = 0
+    chunk_size = 1024 * 1024
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_UPLOAD_SIZE_BYTES:
+            raise HTTPException(
+                status_code=getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413),
+                detail=f"File exceeds maximum allowable size of {MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)}MB.",
+            )
+        chunks.append(chunk)
+
+    if total_bytes == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The uploaded CSV file is empty (0 bytes).",
         )
 
-    if len(content) > MAX_UPLOAD_SIZE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds maximum allowable size of {MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)}MB.",
-        )
+    content = b"".join(chunks)
 
     # 3. Parse CSV with Pandas
     try:

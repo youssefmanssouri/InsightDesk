@@ -238,6 +238,30 @@ def test_api_upload_endpoint():
     assert resp_bad_cols.status_code == 400
     assert "missing required analytical revenue columns" in resp_bad_cols.json()["detail"]
 
+    # 5. Reject oversized CSV upload with 413
+    import main as main_module
+    original_limit = main_module.MAX_UPLOAD_SIZE_BYTES
+    try:
+        main_module.MAX_UPLOAD_SIZE_BYTES = 16
+        resp_too_large = client.post("/api/upload", files={"file": ("big.csv", csv_bytes, "text/csv")})
+        assert resp_too_large.status_code == 413
+    finally:
+        main_module.MAX_UPLOAD_SIZE_BYTES = original_limit
+
+
+def test_cors_does_not_allow_arbitrary_origin_with_credentials():
+    """Verify CORS restricts origins to local development defaults and disables credentials."""
+    client = TestClient(app)
+    resp = client.options(
+        "/health",
+        headers={
+            "Origin": "https://untrusted.example.com",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert resp.headers.get("access-control-allow-origin") is None
+    assert resp.headers.get("access-control-allow-credentials") != "true"
+
 
 if __name__ == "__main__":
     pytest.main(["-v", __file__])
