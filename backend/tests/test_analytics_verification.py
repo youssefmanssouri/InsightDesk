@@ -248,6 +248,16 @@ def test_api_upload_endpoint():
     finally:
         main_module.MAX_UPLOAD_SIZE_BYTES = original_limit
 
+    # 6. Reject malformed CSV without leaking raw parser internals
+    resp_malformed = client.post(
+        "/api/upload",
+        files={"file": ("broken.csv", b"a,b,c\n\"unterminated quote", "text/csv")},
+    )
+    assert resp_malformed.status_code == 400
+    assert "Malformed CSV content" in resp_malformed.json()["detail"]
+    assert "ParserError" not in resp_malformed.json()["detail"]
+    assert "EOF" not in resp_malformed.json()["detail"]
+
 
 def test_cors_does_not_allow_arbitrary_origin_with_credentials():
     """Verify CORS restricts origins to local development defaults and disables credentials."""
